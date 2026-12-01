@@ -1,0 +1,57 @@
+name: CI-CD Docker Deploy
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dotnet-local-deployment
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, Linux, X64]
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verificar Docker
+        run: |
+          docker version
+          docker compose version
+
+      - name: Validar Docker Compose
+        run: |
+          docker compose --env-file "$HOME/.config/sis624/dotnet.env" config --quiet
+
+      - name: Construir backend
+        run: |
+          docker compose --env-file "$HOME/.config/sis624/dotnet.env" build backend
+
+      - name: Construir frontend
+        run: |
+          docker compose --env-file "$HOME/.config/sis624/dotnet.env" build frontend
+
+      - name: Desplegar servicios
+        run: |
+          docker compose --env-file "$HOME/.config/sis624/dotnet.env" up -d --remove-orphans --wait --wait-timeout 300
+          docker compose --env-file "$HOME/.config/sis624/dotnet.env" ps
+
+      - name: Verificar backend
+        run: |
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 3 --max-time 5 -X POST -H 'Content-Length: 0' 'http://127.0.0.1:5000/hub/main/negotiate?negotiateVersion=1'
+
+      - name: Verificar frontend
+        run: |
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 3 http://127.0.0.1:4200/ -o /dev/null
+
+      - name: Mostrar contenedores
+        run: docker ps

@@ -1,0 +1,11 @@
+.git
+bin
+obj
+**/bin
+**/obj
+node_modules
+**/node_modules
+dist
+*.log
+.env
+.env.*
